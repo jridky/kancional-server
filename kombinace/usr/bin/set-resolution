@@ -1,0 +1,59 @@
+#!/bin/bash
+
+if [ "$EUID" -ne 0 ] ; then
+    echo "Spusťte tento script jako root."
+    exit 1
+fi
+
+. /etc/os-release
+case "$VERSION_CODENAME" in
+    jessie|stretch|buster|bullseye)
+        echo "Nastavení rozlišení je podporováno pouze na Bookworm a novějším."
+        exit 1
+        ;;
+esac
+
+if [ -e /boot/firmware/cmdline.txt ] ; then
+    CMDLINE_FILE="/boot/firmware/cmdline.txt"
+else
+    CMDLINE_FILE="/boot/cmdline.txt"
+fi
+
+# Preferovaný režim hlásí samotný displej (EDID), aktuální režim může být vynucený předchozím video= nastavením
+VIDEO_ARGS=""
+WL=$(basename "$(ls /run/user/1000/wayland-[0-9] 2>/dev/null | head -1)")
+for MODES in /sys/class/drm/card*-HDMI-A-*/modes ; do
+    [ -e "$MODES" ] || continue
+    CONN=$(basename "$(dirname "$MODES")" | sed 's/^card[0-9]*-//')
+    RES=""
+    RATE=""
+    if [ -n "$WL" ] ; then
+        BLOCK=$(sudo -u pi /usr/bin/env WAYLAND_DISPLAY=$WL XDG_RUNTIME_DIR=/run/user/1000 wlr-randr 2>/dev/null | sed -n "/^$CONN /,/^[^ ]/p")
+        MODE=$(echo "$BLOCK" | grep 'preferred' | head -1)
+        [ -z "$MODE" ] && MODE=$(echo "$BLOCK" | grep 'current' | head -1)
+        RES=$(echo "$MODE" | awk '{print $1}')
+        RATE=$(echo "$MODE" | awk '{printf "%.0f", $3}')
+    fi
+    if ! echo "$RES" | grep -qE '^[0-9]+x[0-9]+$' ; then
+        RES=$(head -1 "$MODES" 2>/dev/null)
+        RATE=60
+    fi
+    if echo "$RES" | grep -qE '^[0-9]+x[0-9]+$' && [ "$RATE" -gt 0 ] 2>/dev/null ; then
+        VIDEO_ARGS="$VIDEO_ARGS video=$CONN:${RES}M@${RATE}D"
+    fi
+done
+
+if [ -z "$VIDEO_ARGS" ] ; then
+    echo "Varování: Rozlišení displeje se nepodařilo zjistit - je displej připojený a zapnutý? Nastavení nebylo změněno."
+    exit 1
+fi
+
+OLD_ARGS=$(grep -oE ' video=HDMI-A-[0-9]:[^ ]*' "$CMDLINE_FILE" | tr -d '\n')
+sed -i 's/ video=HDMI-A-[0-9]:[^ ]*//g' "$CMDLINE_FILE"
+sed -i "s|\$|$VIDEO_ARGS|" "$CMDLINE_FILE"
+
+echo "Původní nastavení:${OLD_ARGS:- žádné}"
+echo "Nové nastavení:$VIDEO_ARGS"
+if [ "$OLD_ARGS" != "$VIDEO_ARGS" ] ; then
+    echo "Pro použití nového nastavení restartujte zařízení příkazem - reboot."
+fi

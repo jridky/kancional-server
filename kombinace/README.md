@@ -50,6 +50,17 @@ V systému Raspberry Pi OS se cca od verze 78 aplikace Chromium stává, že po 
 
 Řešením je přidání souboru, který je umístěn pod složkou `/etc/chromium.d/` tohoto repozitáře do stejného místa na Raspberry Pi. Dále je potřeba přidat řádek do `/etc/crontab`, jako je uveden ve stejném souboru tohoto repozitáře.
 
+#### Okno číselníku není na celou obrazovku (televize)
+Pokud je číselník restartován ve chvíli, kdy je televize v pohotovostním režimu, nemusí systém znát její rozlišení a okno se zobrazí jen na části obrazovky. Instalační skript proto při volbě televize zapíše skutečné rozlišení připojené televize do `/boot/firmware/cmdline.txt`.
+
+Pokud byl číselník instalován bez připojené cílové televize, nebo byla televize vyměněna, zapněte televizi a spusťte:
+
+```
+sudo set-resolution
+```
+
+Poté restartujte zařízení.
+
 V případě problémů s fungováním zařízení můžete zkontrolovat stav služeb:
 
 ```

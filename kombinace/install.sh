@@ -55,8 +55,9 @@ chmod 0644 /lib/systemd/system/{serverstart,startup}.service
 chown root:root /lib/systemd/system/{serverstart,startup}.service
 
 cp ./usr/bin/* /usr/bin/
-chmod 0755 /usr/bin/{donoff,startup}
+chmod 0755 /usr/bin/{donoff,startup,set-resolution}
 chown root:root /usr/bin/donoff
+chown root:root /usr/bin/set-resolution
 chown pi:pi /usr/bin/startup
 
 rm /var/www/html/index.html
@@ -96,6 +97,11 @@ if [ "$IS_BOOKWORM_PLUS" = true ] ; then
     if ! grep -q 'vc4.force_hotplug' "$CMDLINE_FILE" ; then
         sed -i 's/$/ vc4.force_hotplug=3/' "$CMDLINE_FILE"
     fi
+fi
+
+# Vynucení skutečného rozlišení TV, aby zůstalo správné i v pohotovostním režimu TV
+if [ "$IS_BOOKWORM_PLUS" = true ] && [ "$USE_CEC" = true ] ; then
+    /usr/bin/set-resolution
 fi
 
 sudo usermod -aG video www-data
