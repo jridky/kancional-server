@@ -117,11 +117,7 @@ function getMessage (event){
         timeout = setTimeout(offScreen, 8800000);
         if(!screen){
             screen = true;
-            $.ajax({url:"/onscreen.php", success: function(){
-                if (window.outerHeight - window.innerHeight > 5) {
-                    $.ajax({url: "/restart.php"});
-                }
-            }});
+            $.ajax({url:"/onscreen.php"});
         }
         displayValue(answer);
     }catch(error){
