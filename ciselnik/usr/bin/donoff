@@ -8,19 +8,18 @@ fi
 if [ "$1" -eq 0 ] || [ "$1" -eq 1 ] ; then
     . /etc/os-release
 
-    # Zapínání: nejdřív CEC zapne TV, pak přepne vstup
-    if [ "$1" -eq 1 ] ; then
+    # Vypínání: nejdřív CEC vypne TV, dokud HDMI výstup běží (na Pi 3 CEC při vypnutém výstupu nefunguje)
+    if [ "$1" -eq 0 ] ; then
         for CEC_DEV in /dev/cec* ; do
             if [ -e "$CEC_DEV" ] ; then
                 PHYS_ADDR=$(cec-ctl -d "$CEC_DEV" 2>/dev/null | grep 'Physical Address' | head -1 | awk '{print $NF}')
                 if [ -n "$PHYS_ADDR" ] && [ "$PHYS_ADDR" != "f.f.f.f" ] ; then
-                    cec-ctl -d "$CEC_DEV" --playback --to 0 --image-view-on 2>/dev/null
-                    sleep 3
-                    cec-ctl -d "$CEC_DEV" --playback --active-source phys-addr="$PHYS_ADDR" 2>/dev/null
+                    cec-ctl -d "$CEC_DEV" --playback --active-source phys-addr="$PHYS_ADDR" --to 0 --standby 2>/dev/null
+                else
+                    cec-ctl -d "$CEC_DEV" --playback --to 0 --standby 2>/dev/null
                 fi
             fi
         done
-        sleep 2
     fi
 
     case "$VERSION_CODENAME" in
@@ -63,30 +62,24 @@ if [ "$1" -eq 0 ] || [ "$1" -eq 1 ] ; then
             ;;
     esac
 
-    # Zapínání: po zapnutí HDMI výstupu přepnout vstup na TV
+    # Zapínání: CEC až po zapnutí HDMI výstupu (na Pi 3 CEC při vypnutém výstupu nefunguje)
     if [ "$1" -eq 1 ] ; then
+        sleep 2
         for CEC_DEV in /dev/cec* ; do
             if [ -e "$CEC_DEV" ] ; then
                 PHYS_ADDR=$(cec-ctl -d "$CEC_DEV" 2>/dev/null | grep 'Physical Address' | head -1 | awk '{print $NF}')
                 if [ -n "$PHYS_ADDR" ] && [ "$PHYS_ADDR" != "f.f.f.f" ] ; then
                     for ATTEMPT in 1 2 3 ; do
+                        cec-ctl -d "$CEC_DEV" --playback --to 0 --image-view-on 2>/dev/null
                         sleep 3
                         cec-ctl -d "$CEC_DEV" --playback --active-source phys-addr="$PHYS_ADDR" 2>/dev/null
                         ACTIVE=$(cec-ctl -d "$CEC_DEV" --to 0 --give-device-power-status 2>/dev/null | grep 'pwr-state' | awk '{print $2}')
                         [ "$ACTIVE" = "on" ] && break
                     done
+                else
+                    # Bez platné fyzické adresy (chybí EDID z TV) lze poslat jen zprávu přímo televizi
+                    cec-ctl -d "$CEC_DEV" --playback --to 0 --image-view-on 2>/dev/null
                 fi
-            fi
-        done
-    fi
-
-    # Vypínání: nejdřív HDMI výstup, pak CEC vypne TV
-    if [ "$1" -eq 0 ] ; then
-        for CEC_DEV in /dev/cec* ; do
-            if [ -e "$CEC_DEV" ] ; then
-                PHYS_ADDR=$(cec-ctl -d "$CEC_DEV" 2>/dev/null | grep 'Physical Address' | head -1 | awk '{print $NF}')
-                [ -n "$PHYS_ADDR" ] && [ "$PHYS_ADDR" != "f.f.f.f" ] && \
-                    cec-ctl -d "$CEC_DEV" --playback --active-source phys-addr="$PHYS_ADDR" --to 0 --standby 2>/dev/null
             fi
         done
     fi

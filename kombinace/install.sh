@@ -24,13 +24,20 @@ if [ "$CEC_ANSWER" = "t" ] ; then
     USE_CEC=true
 fi
 
+# Značka instalace s televizí
+if [ "$USE_CEC" = true ] ; then
+    touch /etc/kancional-tv
+else
+    rm -f /etc/kancional-tv
+fi
+
 #instalace balicku
 PACKAGES="apache2 nodejs php"
 if [ "$USE_CEC" = true ] ; then
     PACKAGES="$PACKAGES v4l-utils"
 fi
 if [ "$IS_BOOKWORM_PLUS" = true ] ; then
-    PACKAGES="$PACKAGES wlopm wtype x11-xserver-utils"
+    PACKAGES="$PACKAGES wlopm wtype x11-xserver-utils x11-utils"
 elif [ "$USE_CEC" = true ] ; then
     PACKAGES="$PACKAGES x11-xserver-utils"
 fi
@@ -99,7 +106,7 @@ if [ "$IS_BOOKWORM_PLUS" = true ] ; then
     fi
 fi
 
-# Vynucení skutečného rozlišení TV, aby zůstalo správné i v pohotovostním režimu TV
+# Uložení EDID televize, aby rozlišení i HDMI-CEC fungovaly i v pohotovostním režimu TV
 if [ "$IS_BOOKWORM_PLUS" = true ] && [ "$USE_CEC" = true ] ; then
     /usr/bin/set-resolution
 fi

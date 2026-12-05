@@ -60,16 +60,24 @@ V systému Raspberry Pi OS se cca od verze 78 aplikace Chromium stává, že po 
 
 Řešením je přidání souboru, který je umístěn pod složkou `/etc/chromium.d/` tohoto repozitáře do stejného místa na Raspberry Pi. Dále je potřeba přidat řádek do `/etc/crontab`, jako je uveden ve stejném souboru tohoto repozitáře.
 
-#### Okno číselníku není na celou obrazovku (televize)
-Pokud je číselník restartován ve chvíli, kdy je televize v pohotovostním režimu, nemusí systém znát její rozlišení a okno se zobrazí jen na části obrazovky. Instalační skript proto při volbě televize zapíše skutečné rozlišení připojené televize do `/boot/firmware/cmdline.txt`.
+#### Okno číselníku není na celou obrazovku nebo televize nereaguje na zapnutí/vypnutí
+Pokud je televize v pohotovostním režimu, nemusí Raspberry Pi znát její rozlišení ani adresu pro HDMI-CEC. Okno se pak po restartu zobrazí jen na části obrazovky a televize nereaguje na automatické zapnutí a vypnutí. Instalační skript proto při volbě televize uloží údaje o televizi (EDID) do `/lib/firmware/edid/` a nastaví jejich použití v `/boot/firmware/cmdline.txt`.
+
+Pokud Raspberry Pi údaje z televize nepřečte (např. vadná linka EDID na HDMI portu), skript se zeptá na číslo HDMI vstupu televize, do kterého je Raspberry Pi zapojeno, a vytvoří náhradní údaje pro rozlišení 1920x1080.
 
 Pokud byl číselník instalován bez připojené cílové televize, nebo byla televize vyměněna, zapněte televizi a spusťte:
 
 ```
-sudo set-resolution
+sudo set-resolution --reset
+sudo reboot
 ```
 
-Poté restartujte zařízení.
+Po restartu spusťte:
+
+```
+sudo set-resolution
+sudo reboot
+```
 
 V případě problémů s fungováním číselníku můžete zkontrolovat stav služby:
 

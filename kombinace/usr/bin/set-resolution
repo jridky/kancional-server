@@ -19,41 +19,109 @@ else
     CMDLINE_FILE="/boot/cmdline.txt"
 fi
 
-# Preferovaný režim hlásí samotný displej (EDID), aktuální režim může být vynucený předchozím video= nastavením
-VIDEO_ARGS=""
-WL=$(basename "$(ls /run/user/1000/wayland-[0-9] 2>/dev/null | head -1)")
-for MODES in /sys/class/drm/card*-HDMI-A-*/modes ; do
-    [ -e "$MODES" ] || continue
-    CONN=$(basename "$(dirname "$MODES")" | sed 's/^card[0-9]*-//')
-    RES=""
-    RATE=""
-    if [ -n "$WL" ] ; then
-        BLOCK=$(sudo -u pi /usr/bin/env WAYLAND_DISPLAY=$WL XDG_RUNTIME_DIR=/run/user/1000 wlr-randr 2>/dev/null | sed -n "/^$CONN /,/^[^ ]/p")
-        MODE=$(echo "$BLOCK" | grep 'preferred' | head -1)
-        [ -z "$MODE" ] && MODE=$(echo "$BLOCK" | grep 'current' | head -1)
-        RES=$(echo "$MODE" | awk '{print $1}')
-        RATE=$(echo "$MODE" | awk '{printf "%.0f", $3}')
-    fi
-    if ! echo "$RES" | grep -qE '^[0-9]+x[0-9]+$' ; then
-        RES=$(head -1 "$MODES" 2>/dev/null)
-        RATE=60
-    fi
-    if echo "$RES" | grep -qE '^[0-9]+x[0-9]+$' && [ "$RATE" -gt 0 ] 2>/dev/null ; then
-        VIDEO_ARGS="$VIDEO_ARGS video=$CONN:${RES}M@${RATE}D"
-    fi
-done
+EDID_DIR="/lib/firmware/edid"
+INITRAMFS_HOOK="/etc/initramfs-tools/hooks/kancional-edid"
 
-if [ -z "$VIDEO_ARGS" ] ; then
-    echo "Varování: Rozlišení displeje se nepodařilo zjistit - je displej připojený a zapnutý? Nastavení nebylo změněno."
+clean_cmdline() {
+    sed -i -e 's/ drm\.edid_firmware=[^ ]*//g' -e 's/ video=HDMI-A-[0-9]:[^ ]*//g' "$CMDLINE_FILE"
+}
+
+# Ovladač vc4 se může načíst z initramfs dříve, než je připojen kořenový disk
+update_initramfs() {
+    if [ -d /etc/initramfs-tools/hooks ] ; then
+        cat > "$INITRAMFS_HOOK" <<'EOF'
+#!/bin/sh
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+for EDID in /lib/firmware/edid/kancional-*.bin ; do
+    [ -e "$EDID" ] && copy_file firmware "$EDID"
+done
+exit 0
+EOF
+        chmod 0755 "$INITRAMFS_HOOK"
+    fi
+    if command -v update-initramfs >/dev/null 2>&1 ; then
+        update-initramfs -u
+    fi
+}
+
+# Náhradní EDID 1920x1080@60 s HDMI blokem, ze kterého si CEC vezme fyzickou adresu <vstup>.0.0.0
+generate_edid() {
+    python3 -I - "$1" "$2" <<'EOF'
+import sys
+port = int(sys.argv[1]); out = sys.argv[2]
+b = bytearray(128)
+b[0:8]   = bytes([0x00,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x00])
+b[8:25]  = bytes([0x31,0xD8,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x20,0x01,0x03,0x80,0x34,0x1D,0x78,0x0A])
+b[25:35] = bytes([0xEE,0x91,0xA3,0x54,0x4C,0x99,0x26,0x0F,0x50,0x54])
+b[35] = 0x20
+b[38:54] = bytes([0x01,0x01]*8)
+b[54:72] = bytes([0x02,0x3A,0x80,0x18,0x71,0x38,0x2D,0x40,0x58,0x2C,0x45,0x00,0x08,0x22,0x21,0x00,0x00,0x1E])
+b[126] = 1
+b[127] = (256 - sum(b[:127]) % 256) % 256
+e = bytearray(128)
+blocks = bytes([0x42, 0x10, 0x01, 0xE2, 0x00, 0x4A, 0x65, 0x03, 0x0C, 0x00, port << 4, 0x00])
+e[0:4] = bytes([0x02, 0x03, 4 + len(blocks), 0x81])
+e[4:4 + len(blocks)] = blocks
+e[127] = (256 - sum(e[:127]) % 256) % 256
+open(out, "wb").write(b + e)
+EOF
+}
+
+if [ "$1" = "--reset" ] ; then
+    clean_cmdline
+    rm -f "$EDID_DIR"/kancional-*.bin
+    update_initramfs
+    echo "Uložené EDID bylo odstraněno. Zapněte televizi, restartujte zařízení příkazem - reboot - a poté spusťte znovu: sudo set-resolution"
+    exit 0
+fi
+
+# Při aktivním uloženém EDID jádro skutečný displej nečte, sysfs by vrátil uložený soubor
+if grep -q 'drm\.edid_firmware=' /proc/cmdline ; then
+    echo "Je aktivní dříve uložené EDID, skutečný displej teď nelze přečíst."
+    echo "Spusťte nejdřív: sudo set-resolution --reset, restartujte zařízení a poté spusťte sudo set-resolution znovu."
     exit 1
 fi
 
-OLD_ARGS=$(grep -oE ' video=HDMI-A-[0-9]:[^ ]*' "$CMDLINE_FILE" | tr -d '\n')
-sed -i 's/ video=HDMI-A-[0-9]:[^ ]*//g' "$CMDLINE_FILE"
-sed -i "s|\$|$VIDEO_ARGS|" "$CMDLINE_FILE"
+mkdir -p "$EDID_DIR"
+EDID_ARGS=""
+VIDEO_ARGS=""
+for EDID_SYS in /sys/class/drm/card*-HDMI-A-*/edid ; do
+    [ -e "$EDID_SYS" ] || continue
+    CONN=$(basename "$(dirname "$EDID_SYS")" | sed 's/^card[0-9]*-//')
+    FILE="$EDID_DIR/kancional-$CONN.bin"
+    cat "$EDID_SYS" > "$FILE.tmp" 2>/dev/null
+    SIZE=$(stat -c %s "$FILE.tmp")
+    if [ "$SIZE" -ge 128 ] && [ $((SIZE % 128)) -eq 0 ] ; then
+        mv "$FILE.tmp" "$FILE"
+        echo "$CONN: uloženo EDID připojeného displeje."
+    else
+        rm -f "$FILE.tmp"
+        echo "$CONN: EDID displeje se nepodařilo přečíst (displej je vypnutý, nepřipojený nebo čtení EDID nepodporuje)."
+        echo "      Pokud je televize jen vypnutá, ukončete skript (Ctrl+C), zapněte ji a spusťte skript znovu."
+        echo "      Číslo vstupu je napsané u konektoru na televizi. Při špatném čísle se televize při zapnutí přepne na jiný vstup."
+        PORT=""
+        read -r -p "      Číslo HDMI vstupu televize, do kterého je $CONN zapojen (1-9), nebo Enter pro přeskočení: " PORT
+        if ! echo "$PORT" | grep -qE '^[1-9]$' ; then
+            echo "$CONN: přeskočeno."
+            continue
+        fi
+        generate_edid "$PORT" "$FILE"
+        VIDEO_ARGS="$VIDEO_ARGS video=$CONN:1920x1080@60D"
+        echo "$CONN: vytvořeno náhradní EDID 1920x1080 s CEC adresou $PORT.0.0.0."
+    fi
+    EDID_ARGS="$EDID_ARGS,$CONN:edid/kancional-$CONN.bin"
+done
 
-echo "Původní nastavení:${OLD_ARGS:- žádné}"
-echo "Nové nastavení:$VIDEO_ARGS"
-if [ "$OLD_ARGS" != "$VIDEO_ARGS" ] ; then
-    echo "Pro použití nového nastavení restartujte zařízení příkazem - reboot."
+if [ -z "$EDID_ARGS" ] ; then
+    echo "Varování: Pro žádný HDMI výstup nebylo EDID uloženo. Nastavení nebylo změněno."
+    exit 1
 fi
+
+NEW_ARGS=" drm.edid_firmware=${EDID_ARGS#,}$VIDEO_ARGS"
+clean_cmdline
+sed -i "s|\$|$NEW_ARGS|" "$CMDLINE_FILE"
+update_initramfs
+
+echo "Zapsáno do $CMDLINE_FILE:$NEW_ARGS"
+echo "Pro použití nového nastavení restartujte zařízení příkazem - reboot."
