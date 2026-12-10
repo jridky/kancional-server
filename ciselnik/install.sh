@@ -92,9 +92,25 @@ if [ "$IS_BOOKWORM_PLUS" = true ] ; then
     else
         CMDLINE_FILE="/boot/cmdline.txt"
     fi
-    if ! grep -q 'vc4.force_hotplug' "$CMDLINE_FILE" ; then
-        sed -i 's/$/ vc4.force_hotplug=3/' "$CMDLINE_FILE"
+    # Používá se jen jeden HDMI výstup; vynucený prázdný druhý port by držel fantomový výstup
+    HDMI_PORTS=$(ls -d /sys/class/drm/card*-HDMI-A-* 2>/dev/null | sed -E 's/.*HDMI-A-([0-9]+)$/\1/' | sort -n -u)
+    if [ "$(echo "$HDMI_PORTS" | grep -c '^[0-9][0-9]*$')" -le 1 ] ; then
+        HOTPLUG_PORT=1
+    else
+        CONNECTED=$(for N in $HDMI_PORTS ; do
+            grep -qx connected /sys/class/drm/card*-HDMI-A-$N/status 2>/dev/null && echo "$N"
+        done)
+        if [ "$CONNECTED" = "1" ] || [ "$CONNECTED" = "2" ] ; then
+            HOTPLUG_PORT=$CONNECTED
+        else
+            echo "Nepodařilo se jednoznačně zjistit, do kterého HDMI portu Raspberry Pi je displej zapojen."
+            read -p "Do kterého portu je zapojen? (1 = HDMI0 blíže konektoru napájení, 2 = HDMI1): " HOTPLUG_PORT
+            echo "$HOTPLUG_PORT" | grep -qE '^[12]$' || HOTPLUG_PORT=1
+        fi
     fi
+    sed -i 's/ vc4\.force_hotplug=[0-9]*//g' "$CMDLINE_FILE"
+    sed -i "s/\$/ vc4.force_hotplug=$HOTPLUG_PORT/" "$CMDLINE_FILE"
+    echo "Vynucen HDMI výstup portu $HOTPLUG_PORT."
 fi
 
 # Uložení EDID televize, aby rozlišení i HDMI-CEC fungovaly i v pohotovostním režimu TV

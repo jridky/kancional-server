@@ -92,9 +92,9 @@ if [ "$IS_BOOKWORM_PLUS" = true ] ; then
     else
         CMDLINE_FILE="/boot/cmdline.txt"
     fi
-    if ! grep -q 'vc4.force_hotplug' "$CMDLINE_FILE" ; then
-        sed -i 's/$/ vc4.force_hotplug=3/' "$CMDLINE_FILE"
-    fi
+    # Dual-screen používá oba HDMI výstupy
+    sed -i 's/ vc4\.force_hotplug=[0-9]*//g' "$CMDLINE_FILE"
+    sed -i 's/$/ vc4.force_hotplug=3/' "$CMDLINE_FILE"
 fi
 
 # Uložení EDID televize, aby rozlišení i HDMI-CEC fungovaly i v pohotovostním režimu TV

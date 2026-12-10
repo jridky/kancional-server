@@ -38,13 +38,17 @@ fi
 # Okno Chromia musí zabírat celou obrazovku XWaylandu (malá tolerance kvůli zaokrouhlení škálování)
 is_fullscreen() {
     command -v xwininfo >/dev/null 2>&1 || return 0
-    ROOT=$(DISPLAY=:0 xwininfo -root 2>/dev/null | awk '/Width:/ {w=$2} /Height:/ {h=$2} END {if (w && h) print w, h}')
-    [ -z "$ROOT" ] && return 0
     WIN=$(DISPLAY=:0 xwininfo -root -tree 2>/dev/null | grep '("localhost" "Chromium")' | sed -nE 's/.*\)[[:space:]]+([0-9]+)x([0-9]+)[+-].*/\1 \2/p' | sort -n -r | head -1)
     [ -z "$WIN" ] && return 1
-    read -r RW RH <<< "$ROOT"
+    # Kořenové okno XWaylandu je obálka všech výstupů, proto se porovnává s největším jednotlivým výstupem
+    SCREEN=$(DISPLAY=:0 xrandr --listmonitors 2>/dev/null | sed -nE 's#.*[[:space:]]([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+.*#\1 \2#p' | awk '{if ($1 > w) w = $1; if ($2 > h) h = $2} END {if (w && h) print w, h}')
+    if [ -z "$SCREEN" ] ; then
+        SCREEN=$(DISPLAY=:0 xwininfo -root 2>/dev/null | awk '/Width:/ {w=$2} /Height:/ {h=$2} END {if (w && h) print w, h}')
+    fi
+    [ -z "$SCREEN" ] && return 0
+    read -r SW SH <<< "$SCREEN"
     read -r WW WH <<< "$WIN"
-    [ $((WW * 100)) -ge $((RW * 95)) ] && [ $((WH * 100)) -ge $((RH * 95)) ]
+    [ $((WW * 100)) -ge $((SW * 95)) ] && [ $((WH * 100)) -ge $((SH * 95)) ]
 }
 
 # Při startu dříve, než kompozitor zná velikost obrazovky, Chromium místo fullscreen otevře malé okno
