@@ -25,10 +25,9 @@ cp ./usr/bin/* /usr/bin/
 chmod 0755 /usr/bin/startup
 chown pi:pi /usr/bin/startup
 
-rm /var/www/html/index.html
+rm -f /var/www/html/index.html
 cp ./var/www/html/* /var/www/html/
 chmod 0644 /var/www/html/*
-chmod 0777 /var/www/html/state
 chown root:root /var/www/html/*
 
 sudo systemctl enable startup

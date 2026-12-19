@@ -133,7 +133,7 @@ $(function(){
                 video.srcObject = stream;
             })
             .catch(function (error) {
-                console.log("Something went wrong!");
+                console.log("Nepodařilo se spustit kameru.");
             });
     }
 });
@@ -192,17 +192,17 @@ function displayValue(answer){
         if(answer.song == ""){
             $("#number, #verse, #songbook").hide();
         } else {
-            $("#number .centered").html(answer.song);
+            $("#number .centered").text(answer.song);
             if(answer.verse != "" && answer.verse != "0"){
                 if(isFinite(answer.verse)){
-                    $("#verse .centered").html(answer.verse+". sloka");
+                    $("#verse .centered").text(answer.verse+". sloka");
                 } else {
-                    $("#verse .centered").html(answer.verse);
+                    $("#verse .centered").text(answer.verse);
                 }
                 $("#verse").show();
                 $("#number").removeClass("radius");
                 if(answer.songbook){
-                    $("#songbook .centered").html(answer.songbook);
+                    $("#songbook .centered").text(answer.songbook);
                     var verseBottom = $("#verse").position().top + $("#verse").outerHeight(true);
                     $("#songbook").css("top", verseBottom + "px");
                     $("#songbook").show();
@@ -213,10 +213,10 @@ function displayValue(answer){
                     $("#verse").addClass("radius");
                 }
             }else{
-                $("#verse .centered").html("");
+                $("#verse .centered").text("");
                 $("#verse").hide();
                 if(answer.songbook){
-                    $("#songbook .centered").html(answer.songbook);
+                    $("#songbook .centered").text(answer.songbook);
                     $("#songbook").css("top", "14%");
                     $("#songbook").show();
                     fitText($("#songbook"), "3vw");
@@ -230,7 +230,7 @@ function displayValue(answer){
         }
         $("#psalm").hide();
     }else{
-        $("#psalm .centered").html(answer.psalm != "" ? answer.psalm : answer.verseText);
+        $("#psalm .centered").text(answer.psalm != "" ? answer.psalm : answer.verseText);
         $("#number, #verse, #songbook").hide();
         $("#psalm").show();
         fitText($("#psalm"), "30em");

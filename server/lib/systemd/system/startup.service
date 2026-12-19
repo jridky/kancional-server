@@ -1,10 +1,19 @@
 [Unit]
-Description=Startup service
-After=network-online.service
+Description=Kancional WebSocket server
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-ExecStart=node /var/www/html/server.js
-User=root
+ExecStart=/usr/bin/node /var/www/html/server.js
+User=kancional
+Group=kancional
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/html/images /var/www/html/number
 
 [Install]
 WantedBy=multi-user.target

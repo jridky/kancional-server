@@ -41,6 +41,47 @@ if [ "$IS_BOOKWORM_PLUS" = true ] ; then
 fi
 apt-get install $PACKAGES -y || { echo "Systému se nepodařilo nainstalovat potřebné balíky. V instalaci číselníku nelze pokračovat. Tip: Zkontrolujte si připojení k internetu."; exit 1; }
 
+# systémový uživatel pro server (nepoužívá root)
+if ! getent group kancional >/dev/null 2>&1 ; then
+    groupadd --system kancional
+fi
+if ! id -u kancional >/dev/null 2>&1 ; then
+    useradd --system --gid kancional --no-create-home --shell /usr/sbin/nologin kancional
+fi
+
+# heslo serveru mimo webroot
+PASSWORD_FILE="/etc/kancional-server-password"
+if [ ! -s "$PASSWORD_FILE" ] ; then
+    if [ -n "${KANCIONAL_PASSWORD:-}" ] ; then
+        SERVER_PASSWORD="$KANCIONAL_PASSWORD"
+    else
+        while true ; do
+            read -r -s -p "Zadejte heslo serveru (minimálně 8 znaků): " SERVER_PASSWORD
+            echo
+            if [ "${#SERVER_PASSWORD}" -lt 8 ] || [ "$SERVER_PASSWORD" = "SET-YOUR-PASSWORD" ] ; then
+                echo "Heslo je příliš krátké nebo nepovolené, zkuste to znovu."
+                continue
+            fi
+            read -r -s -p "Zadejte heslo znovu: " SERVER_PASSWORD2
+            echo
+            if [ "$SERVER_PASSWORD" != "$SERVER_PASSWORD2" ] ; then
+                echo "Hesla se neshodují, zkuste to znovu."
+                continue
+            fi
+            break
+        done
+    fi
+    if [ "${#SERVER_PASSWORD}" -lt 8 ] || [ "$SERVER_PASSWORD" = "SET-YOUR-PASSWORD" ] ; then
+        echo "Heslo musí mít alespoň 8 znaků a nesmí být výchozí."
+        exit 1
+    fi
+    umask 027
+    printf '%s' "$SERVER_PASSWORD" > "$PASSWORD_FILE"
+    chown root:kancional "$PASSWORD_FILE"
+    chmod 0640 "$PASSWORD_FILE"
+    unset SERVER_PASSWORD SERVER_PASSWORD2
+fi
+
 #kopirovani nastaveni
 cp ./etc/apache2/ports.conf /etc/apache2/
 rm /etc/apache2/sites-available/000-default.conf
@@ -65,14 +106,20 @@ chown root:root /usr/bin/donoff
 chown root:root /usr/bin/set-resolution
 chown pi:pi /usr/bin/startup
 
-rm /var/www/html/index.html
+rm -f /var/www/html/index.html
 cp ./var/www/html/* /var/www/html/
-chmod 0644 /var/www/html/*
-chown root:root /var/www/html/*
+find /var/www/html -type d -exec chmod 0755 {} +
+find /var/www/html -type f -exec chmod 0644 {} +
+chown -R root:root /var/www/html
 
-cp -r ./var/www/server /var/www/
-chmod 0644 /var/www/server/*
-chown root:root /var/www/server/*
+mkdir -p /var/www/server
+cp -r ./var/www/server/. /var/www/server/
+find /var/www/server -type d -exec chmod 0755 {} +
+find /var/www/server -type f -exec chmod 0644 {} +
+chown -R root:root /var/www/server
+mkdir -p /var/www/server/images
+chown kancional:kancional /var/www/server/images
+chown kancional:kancional /var/www/server/number
 
 if [ "$IS_BOOKWORM_PLUS" = false ] ; then
     # nastavení běhu na x11
@@ -106,7 +153,7 @@ sudo usermod -aG video www-data
 
 # Na Bookworm+ povolit www-data spouštět wlopm jako pi (pro ovládání displeje z PHP)
 if [ "$IS_BOOKWORM_PLUS" = true ] ; then
-    echo "www-data ALL=(pi) NOPASSWD: /usr/bin/wlopm, /usr/bin/env, /usr/bin/find" > /etc/sudoers.d/donoff
+    echo "www-data ALL=(pi) NOPASSWD: /usr/bin/wlopm" > /etc/sudoers.d/donoff
     chmod 0440 /etc/sudoers.d/donoff
 fi
 
@@ -132,4 +179,4 @@ sudo systemctl enable serverstart
 sudo systemctl start serverstart
 sudo systemctl enable startup
 
-echo "Číselník nainstalován. Změňte si heslo v souboru /var/www/server/server.js a restartujte zařízení příkazem - reboot."
+echo "Číselník nainstalován. Heslo je uloženo v $PASSWORD_FILE. Restartujte zařízení příkazem - reboot."

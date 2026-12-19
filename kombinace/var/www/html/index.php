@@ -150,18 +150,18 @@ function fitText(el, startSize) {
 
 function displayValue(answer){
     if(answer.psalm == "" && (answer.verseText == undefined || answer.verseText == "")){
-        $("#number").html("<div>" + answer.song + "</div>");
+        $("#number").empty().append($("<div>").text(answer.song));
         if(answer.verse != "" && answer.verse != "0"){
             if(isFinite(answer.verse)){
-                    $("#verse").html(answer.verse+". sloka");
+                    $("#verse").text(answer.verse+". sloka");
             } else {
-                    $("#verse").html(answer.verse);
+                    $("#verse").text(answer.verse);
             }
             $("#number").css("height", "50%");
             if(answer.songbook){
                 $("#verse").css("height", "25%");
                 $("#songbook").css("height", "25%");
-                $("#songbook").html("<div>" + answer.songbook + "</div>");
+                $("#songbook").empty().append($("<div>").text(answer.songbook));
                 $("#songbook").css("display","flex");
             } else {
                 $("#verse").css("height", "50%");
@@ -175,7 +175,7 @@ function displayValue(answer){
             if(answer.songbook){
                 $("#songbook").css("height", "50%");
                 $("#number").css("height", "50%");
-                $("#songbook").html("<div>" + answer.songbook + "</div>");
+                $("#songbook").empty().append($("<div>").text(answer.songbook));
                 $("#songbook").css("display","flex");
             } else {
                 $("#number").css("height", "100%");
@@ -188,7 +188,7 @@ function displayValue(answer){
         fitText($("#songbook"), "15vw");
         fitText($("#number"), "50em");
     } else {
-        $("#psalm .center").html((answer.psalm != ""?answer.psalm:answer.verseText));
+        $("#psalm .center").text((answer.psalm != ""?answer.psalm:answer.verseText));
         $("#number, #verse, #add, #songbook").hide();
         $("#psalm").css("display","flex");
         fitText($("#psalm"), "30em");

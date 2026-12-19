@@ -34,19 +34,24 @@ if [ "$1" -eq 0 ] || [ "$1" -eq 1 ] ; then
             fi
             ;;
         *)
-            WAYLAND_SOCKET=$(sudo -u pi /usr/bin/find /run/user/1000 -maxdepth 1 -name 'wayland-[0-9]' 2>/dev/null | head -1)
-            if [ -n "$WAYLAND_SOCKET" ] ; then
-                WL_DISPLAY=$(basename "$WAYLAND_SOCKET")
-                HDMI_OUTPUTS=$(sudo -u pi /usr/bin/env WAYLAND_DISPLAY=$WL_DISPLAY XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm 2>/dev/null | grep '^HDMI' | awk '{print $1}')
+            WL_DISPLAY=""
+            for WL_CANDIDATE in wayland-0 wayland-1 ; do
+                if sudo -u pi WAYLAND_DISPLAY="$WL_CANDIDATE" XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm >/dev/null 2>&1 ; then
+                    WL_DISPLAY="$WL_CANDIDATE"
+                    break
+                fi
+            done
+            if [ -n "$WL_DISPLAY" ] ; then
+                HDMI_OUTPUTS=$(sudo -u pi WAYLAND_DISPLAY="$WL_DISPLAY" XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm 2>/dev/null | grep '^HDMI' | awk '{print $1}')
                 if [ -z "$HDMI_OUTPUTS" ] ; then
                     echo "No HDMI output detected."
                     exit 1
                 fi
                 for OUTPUT in $HDMI_OUTPUTS ; do
                     if [ "$1" -eq 0 ] ; then
-                        sudo -u pi /usr/bin/env WAYLAND_DISPLAY=$WL_DISPLAY XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm --off "$OUTPUT"
+                        sudo -u pi WAYLAND_DISPLAY="$WL_DISPLAY" XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm --off "$OUTPUT"
                     else
-                        sudo -u pi /usr/bin/env WAYLAND_DISPLAY=$WL_DISPLAY XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm --on "$OUTPUT"
+                        sudo -u pi WAYLAND_DISPLAY="$WL_DISPLAY" XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/wlopm --on "$OUTPUT"
                     fi
                 done
             else
