@@ -27,11 +27,11 @@ Pro soubory pod složkou `var` by měl být vlastníkem uživatel a skupina **ro
 
 Pro soubory pod složkou `etc` by měl být vlastníkem uživatel a skupina **root**. Souborům postačí práva **0644**, složkám **0755**.
 
-Pro správné fungování celého serveru je zapotřebí upravit soubor `/var/www/html/server.js`, ve kterém si musíte vymyslet své unikátní varhanické heslo, které bude zapotřebí zadat do mobilní aplikace Kancionál - server, abyste byli schopni na serveru cokoli nastavovat.
+Instalační skript se při instalaci zeptá na unikátní varhanické heslo (minimálně 8 znaků), které bude zapotřebí zadat do mobilní aplikace Kancionál - server, abyste byli schopni na serveru cokoli nastavovat. Heslo se ukládá mimo webroot do souboru `/etc/kancional-server-password` s právy `0640` (vlastník `root:kancional`).
 
-V souboru `/var/www/html/server.js` nalezněte řádek `const passwd = "SET-YOUR-PASSWORD";` a nahraďte řetězec `SET-YOUR-PASSWORD` vámi zvoleným heslem.
+Pro změnu hesla později přepište obsah souboru `/etc/kancional-server-password` a restartujte službu `startup`.
 
-Po nakopírování, nastavení vlastnictví, přístupových práv a hesla je zapotřebí povolit automatické spuštění nově přidané služby:
+Po nakopírování a nastavení vlastnictví, přístupových práv a hesla je zapotřebí povolit automatické spuštění nově přidané služby:
 
 ```
 sudo systemctl enable startup

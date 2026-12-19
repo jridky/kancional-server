@@ -23,7 +23,9 @@ Během instalace se skript zeptá, zda bude připojeno zobrazovací zařízení 
 
 V popisu se předpokládá, že při instalaci systému byl jako název uživatele zvolen řetězec **pi**.
 
-Po dokončení instalace je zapotřebí upravit soubor `/var/www/server/server.js`, ve kterém si musíte vymyslet své unikátní varhanické heslo. V souboru nalezněte řádek `const passwd = "SET-YOUR-PASSWORD";` a nahraďte řetězec `SET-YOUR-PASSWORD` vámi zvoleným heslem.
+Instalační skript se při instalaci zeptá na unikátní varhanické heslo (minimálně 8 znaků). Heslo se ukládá mimo webroot do souboru `/etc/kancional-server-password` s právy `0640` (vlastník `root:kancional`).
+
+Pro změnu hesla později přepište obsah souboru `/etc/kancional-server-password` a restartujte službu `serverstart`.
 
 Na závěr restartujte zařízení.
 
